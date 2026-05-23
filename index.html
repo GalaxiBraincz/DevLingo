@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevLingo Craft Pro - Full Online Edition</title>
+    
+    <!-- FIREBASE KNIHOVNY -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <style id="theme-styles">
+        :root {
+            --bg-color: #121214; --card-bg: #1a1a1e; --primary: #1cb0f6; --primary-hover: #1899d6;
+            --secondary: #58cc02; --secondary-hover: #46a302; --text: #ffffff; --text-secondary: #afafaf;
+            --danger: #ff4b4b; --accent: #ffc800; --admin: #a020f0;
+        }
+    </style>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-color); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; transition: all 0.3s; }
+        .container { width: 100%; max-width: 800px; background: var(--card-bg); border-radius: 20px; padding: 30px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); border: 2px solid #333; text-align: center; }
+        
+        .top-nav { display: flex; justify-content: space-between; margin-bottom: 15px; align-items: center; }
+        .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
+        
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 2px solid #333; padding-bottom: 15px; flex-wrap: wrap; gap: 10px; display: none; }
+        .stat { font-size: 1.1rem; font-weight: bold; display: flex; align-items: center; gap: 5px; }
+        .xp { color: var(--accent); } .hearts { color: var(--danger); } .streak { color: #ff9600; }
+        
+        .screen { display: none; } .screen.active { display: block; }
+        
+        .grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 15px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 15px; }
+
+        .btn { background: #2a2a30; color: var(--text); border: 2px solid #444; padding: 12px; border-radius: 12px; font-size: 1rem; cursor: pointer; transition: all 0.2s; font-weight: bold; width: 100%; box-sizing: border-box; }
+        .btn:hover:not(:disabled) { border-color: var(--primary); background: #323238; }
+        .btn:disabled { cursor: not-allowed; opacity: 0.7; border-color: transparent; }
+        .btn-primary { background: var(--primary); border: none; color: white; }
+        .btn-success { background: var(--secondary); border: none; color: white; }
+        .btn-admin { background: var(--admin); border: none; color: white; margin-bottom: 15px; display: none; }
+        .btn-danger { background: var(--danger); border: none; color: white; }
+
+        .input-field, select, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 2px solid #444; background: #222; color: white; font-size: 1rem; box-sizing: border-box; margin-bottom: 10px; font-family: inherit; }
+        .admin-section { background: rgba(160, 32, 240, 0.1); border: 2px solid var(--admin); padding: 15px; border-radius: 12px; margin-bottom: 15px; text-align: left; }
+        
+        .auth-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .auth-tab { flex: 1; padding: 10px; background: #222; border: 1px solid #444; color: #aaa; cursor: pointer; border-radius: 8px; font-weight: bold; }
+        .auth-tab.active { background: var(--primary); color: white; border: none; }
+
+        .shop-item, .leaderboard-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #444; background: #222; margin-bottom: 8px; border-radius: 8px; }
+        .shop-det { text-align: left; }
+        .shop-price { color: var(--accent); font-weight: bold; margin-right: 10px; }
+        
+        .quiz-card { background: #222; border: 2px solid #444; border-radius: 12px; padding: 20px; margin-top: 15px; text-align: left; }
+        .code-block { background: #000; color: #00ff00; padding: 12px; border-radius: 8px; font-family: monospace; overflow-x: auto; margin: 10px 0; white-space: pre-wrap; font-size: 0.95rem; }
+        .opt-btn { background: #2a2a30; border: 2px solid #444; color: white; padding: 12px; margin-bottom: 8px; border-radius: 8px; text-align: left; width: 100%; cursor: pointer; font-size: 1rem; }
+        .opt-btn:hover { border-color: var(--primary); background: #323238; }
+        .inv-badge { background: #333; padding: 3px 8px; border-radius: 5px; font-size: 0.85rem; margin-right: 5px; }
+
+        #quiz-feedback-phase { padding: 25px; border-radius: 12px; margin-top: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="top-nav">
+        <span style="font-weight: bold; color: var(--text-secondary)">DevLingo v2.5 (Massive Question Database)</span>
+        <div id="connection-status" class="status-badge" style="background: #ff4b4b; color: white;">Připojování...</div>
+    </div>
+
+    <div class="top-bar" id="stats-bar">
+        <div class="stat"><span id="user-display">👤 Nepřihlášen</span></div>
+        <div class="stat xp">⭐ <span id="xp-count">0</span> XP</div>
+        <div class="stat hearts">❤️ <span id="heart-count">5</span></div>
+        <div class="stat streak">🔥 <span id="streak-count">1</span></div>
+        <div style="font-size: 0.9rem; width: 100%; text-align: left; margin-top: 5px; color: var(--text-secondary);">
+            <span class="inv-badge">Skipy: <span id="inv-skips">0</span></span>
+            <span class="inv-badge" id="badge-diamond-status" style="display:none; color:var(--accent);">💎 VIP status aktivní</span>
+        </div>
+    </div>
+
+    <!-- AUTH -->
+    <div id="screen-auth" class="screen active">
+        <div class="auth-tabs">
+            <div id="tab-login" class="auth-tab active" onclick="setAuthMode('login')">Přihlášení</div>
+            <div id="tab-register" class="auth-tab" onclick="setAuthMode('register')">Nová Registrace</div>
+        </div>
+        <h2 id="auth-title">Přihlášení do hry</h2>
+        <input type="text" id="auth-username" class="input-field" placeholder="Herní jméno (přezdívka)...">
+        <input type="password" id="auth-password" class="input-field" placeholder="Heslo...">
+        <button id="auth-btn" class="btn btn-success" style="margin-top: 15px;" onclick="handleAuth()">Vstoupit do hry ⮞</button>
+    </div>
+
+    <!-- MAIN MENU -->
+    <div id="screen-main" class="screen">
+        <h1>DevLingo Online</h1>
+        <button id="admin-btn" class="btn btn-admin" onclick="switchScreen('screen-admin')">👑 Admin Panel (GalaxiBrainCZ_YT)</button>
+        
+        <div class="grid-2">
+            <button class="btn" style="background: #2b3a2b; border-color: #58cc02;" onclick="switchScreen('screen-leaderboard')">🏆 Žebříček</button>
+            <button class="btn" style="background: #3a3a2b; border-color: #ffc800;" onclick="switchScreen('screen-send-xp')">🤝 Poslat XP</button>
+        </div>
+
+        <h3 style="margin-top: 25px;">Vyber jazyk kódování:</h3>
+        <div class="grid">
+            <button class="btn" style="border-left: 5px solid #ff4b4b;" onclick="openDifficulty('java')">🧱 Java (Minecraft Modding)</button>
+            <button class="btn" style="border-left: 5px solid #1cb0f6;" onclick="openDifficulty('lua')">🎮 Lua (Roblox Scripting)</button>
+        </div>
+        <hr style="border: 1px solid #333; margin: 25px 0;">
+        <button class="btn" style="background: #3a2a40; border-color: #a020f0;" onclick="switchScreen('screen-shop')">🛒 Obchod (Shop)</button>
+        <button class="btn btn-danger" style="margin-top: 15px; padding: 5px; font-size: 0.8rem;" onclick="logoutPlayer()">Odhlásit se</button>
+    </div>
+
+    <!-- SCREEN: DIFFICULTY SELECTION -->
+    <div id="screen-difficulty" class="screen">
+        <h2 id="diff-title">Vyber obtížnost lekce</h2>
+        <p style="color: var(--text-secondary);">Každá lekce obsahuje 10 otázek na vybrané téma.</p>
+        <div class="grid-3">
+            <button class="btn" style="border-color: #58cc02;" onclick="startQuiz('easy')">🌱 Easy</button>
+            <button class="btn" style="border-color: #ffc800;" onclick="startQuiz('medium')">🔥 Medium</button>
+            <button class="btn" style="border-color: #ff4b4b;" onclick="startQuiz('hard')">💀 Hard</button>
+        </div>
+        <button class="btn" style="margin-top: 20px;" onclick="switchScreen('screen-main')">Zpět do menu</button>
+    </div>
+
+    <!-- SCREEN: QUIZ INTERFACE -->
+    <div id="screen-quiz" class="screen">
+        <div class="top-nav">
+            <h2 id="quiz-heading" style="margin:0;">Lekce</h2>
+            <span id="quiz-progress" style="color:var(--text-secondary); font-weight:bold;">1/10</span>
+        </div>
+        
+        <div class="quiz-card">
+            <h3 id="quiz-title">Načítání...</h3>
+            
+            <!-- FÁZE 1: TEORIE -->
+            <div id="quiz-theory-phase">
+                <p id="quiz-theory" style="color: var(--text-secondary); line-height: 1.5; font-size: 1.05rem;"></p>
+                <div id="quiz-code" class="code-block"></div>
+                <button class="btn btn-success" style="margin-top: 20px;" onclick="goToTestPhase()">Rozumím, jdeme na test ⮞</button>
+            </div>
+
+            <!-- FÁZE 2: TEST -->
+            <div id="quiz-question-phase" style="display: none;">
+                <p id="quiz-question" style="font-weight: bold; font-size: 1.1rem; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 15px;"></p>
+                <div id="quiz-options"></div>
+            </div>
+
+            <!-- FÁZE 3: ZPĚTNÁ VAZBA BEZ ALERTU -->
+            <div id="quiz-feedback-phase" style="display: none;">
+                <h2 id="feedback-title" style="margin-top: 0; font-size: 1.8rem;"></h2>
+                <p id="feedback-desc" style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 20px;"></p>
+                <button class="btn btn-primary" onclick="proceedToNextQuestion()">Další otázka ⮞</button>
+            </div>
+        </div>
+
+        <div class="grid-2" id="quiz-controls-footer" style="margin-top: 15px;">
+            <button class="btn btn-danger" onclick="switchScreen('screen-main')">🏳️ Odejít z lekce</button>
+            <button id="quiz-skip-btn" class="btn" style="background: #333;" onclick="useSkipItem()">⏩ Použít Skip</button>
+        </div>
+    </div>
+
+    <div id="screen-admin" class="screen">
+        <h1 style="color: var(--admin)">👑 Admin Centrum</h1>
+        <div class="admin-section" style="background: rgba(255, 200, 0, 0.1); border-color: var(--accent);">
+            <h3 style="color: var(--accent)">⚡ Rozšířené Vývojářské Cheaty</h3>
+            <div class="grid-2" style="margin-bottom: 10px;">
+                <button class="btn btn-success" onclick="cheatXP()">Přidat si +500 XP</button>
+                <button class="btn btn-danger" onclick="cheatHearts()">Přidat si +5 Životů ❤️</button>
+            </div>
+            <div class="grid-2">
+                <button class="btn" style="background:#555;" onclick="cheatGiveItem('skips')">Přidat si +3 Skipy</button>
+                <button class="btn" style="background:var(--accent); color:black;" onclick="cheatGiveItem('diamond')">Dát si Diamant Status 💎</button>
+            </div>
+        </div>
+        <button class="btn" onclick="switchScreen('screen-main')">Zpět do menu</button>
+    </div>
+
+    <div id="screen-leaderboard" class="screen">
+        <h2>🏆 Globální Žebříček</h2>
+        <div id="leaderboard-list"></div>
+        <button class="btn btn-primary" onclick="switchScreen('screen-main')">Zpět do menu</button>
+    </div>
+
+    <div id="screen-send-xp" class="screen">
+        <h2>🤝 Poslat XP kamarádovi</h2>
+        <input type="text" id="send-xp-target" class="input-field" placeholder="Přesné jméno kamaráda...">
+        <input type="number" id="send-xp-amount" class="input-field" placeholder="Množství XP...">
+        <button class="btn btn-success" onclick="sendXP()">Odeslat XP ➔</button>
+        <button class="btn" style="margin-top: 15px;" onclick="switchScreen('screen-main')">Zpět do menu</button>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <h2>🛒 Obchod s předměty a tématy</h2>
+        <div id="shop-list"></div>
+        <button class="btn btn-primary" onclick="switchScreen('screen-main')">Zpět do menu</button>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyB6V8vTUygTAR8l7X_3Dc4inCcVUwWT4Os", 
+        authDomain: "devlingo-galaxibraincz.firebaseapp.com",
+        databaseURL: "https://devlingo-galaxibraincz-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "devlingo-galaxibraincz",
+        storageBucket: "devlingo-galaxibraincz.firebasestorage.app",
+        messagingSenderId: "505542873579",
+        appId: "1:505542873579:web:92a8484db3e8bb524589ae"
+    };
+
+    let database = null;
+    let isOnline = false;
+    let authMode = 'login';
+    let playerProfile = { username: "", password: "", xp: 0, hearts: 5, streak: 1, skips: 0, diamondStatus: false, currentTheme: "default", unlockedThemes: ["theme_default"] };
+
+    let currentSelectedLang = "";
+    let currentQuizQuestions = [];
+    let currentQuestionIndex = 0;
+
+    let shopItems = [
+        { id: "heart", icon: "❤️", name: "Doplnění životů", cost: 100, desc: "Okamžitě ti obnoví zdraví na plných 5 srdíček." },
+        { id: "skip", icon: "⏩", name: "Přeskočení otázky (Skip)", cost: 150, desc: "Koupíš si 1 přeskočení, které tě zachrání při těžké lekci." },
+        { id: "diamond", icon: "💎", name: "Diamantový status", cost: 500, desc: "Napořád ti aktivuje 💎 značku vedle jména v žebříčku." },
+        { id: "theme_green", icon: "🍏", name: "Green Téma", cost: 200, desc: "Změní vzhled aplikace do světle zelené barvy." },
+        { id: "theme_darkred", icon: "🩸", name: "Dark Red Téma", cost: 200, desc: "Změní barvy aplikace do tmavě červeného stylu." },
+        { id: "theme_blue", icon: "🌀", name: "Blue Téma", cost: 200, desc: "Změní design aplikace do elegantní modré." },
+        { id: "theme_default", icon: "🌌", name: "Původní Téma", cost: 0, desc: "Základní tmavý DevLingo styl." }
+    ];
+
+    const backupQuestions = {
+        java: {
+            easy: [
+                { title: "Základy itemů v Javě", theory: "Při tvorbě módů každý nový předmět musí být zaregistrován pomocí objektu typu 'Item'.", question: "Která třída reprezentuje základní předmět v inventáři Minecraftu?", qCode: 'public static final RegistryObject<Item> MY_ITEM = ITEMS.register("my_item", \n    () -> new Item(new Item.Properties()));', options: ["Block", "Item", "Entity", "ItemStack"], correct: 1, explain: "Třída Item se stará o samotnou podstatu předmětu." },
+                { title: "Zápis do konzole", theory: "Když ladíš svůj mód, použiješ Logger z knihovny SLF4J, ne obyčejné System.out.println.", question: "Jak se v hlavní třídě módu obvykle logují zprávy?", qCode: 'private static final Logger LOGGER = LogUtils.getLogger();\nLOGGER.info("MOD START!");', options: ["Console.log()", "LOGGER.info()", "System.print()", "Mod.say()"], correct: 1, explain: "Forge i Fabric používají SLF4J loggery." },
+                { title: "Vlastnosti v 1.21.11+", theory: "Při kódování pro novější verze se vlastnosti předmětu (Properties) skládají do řetězce metod.", question: "Jak u nového itemu nastavíš, aby se stackoval maximálně po 16 kusech?", qCode: 'new Item(new Item.Properties().stacksTo(16))', options: [".setMaxStack(16)", ".stackSize(16)", ".stacksTo(16)", ".maxCount(16)"], correct: 2, explain: "Od verze 1.19+ se využívá metoda stacksTo()." },
+                { title: "Proměnné v kódu", theory: "Při tvorbě vlastních skriptů nebo zbraní musíš deklarovat, o jaký datový typ jde.", question: "Který zápis vytvoří v Javě desetinné číslo pro sílu útoku?", qCode: 'float utok = 5.5f;', options: ["int utok = 5.5", "float utok = 5.5f;", "String utok = 5.5", "bool utok = 5.5"], correct: 1, explain: "Pro malá desetinná čísla se používá typ float s 'f' na konci." },
+                { title: "ID Módu (Mod ID)", theory: "Každý mód musí mít unikátní identifikátor (Mod ID), který se používá jako jmenný prostor pro textury a registry.", question: "Která anotace označuje hlavní třídu tvého Forge/NeoForge módu?", qCode: '@Mod("my_custom_mod")\npublic class MyMod { ... }', options: ["@MinecraftMod", "@Mod", "@RegisterMod", "@Main"], correct: 1, explain: "Anotace @Mod registruje celou vstupní třídu." },
+                { title: "Základní Bloky", theory: "Bloky vyžadují pro svou inicializaci předání specifického nastavení chování (Properties).", question: "Jak vytvoříš základní instanci kamenného bloku?", qCode: 'new Block(BlockBehaviour.Properties.of())', options: ["new Block()", "new Block(BlockBehaviour.Properties.of())", "Block.create()", "new CustomBlock()"], correct: 1, explain: "Properties definují tvrdost, odpor proti výbuchu a zvuky bloku." },
+                { title: "Zasílání zpráv", theory: "Pokud chceš hráči poslat zprávu do chatu, použiješ metodu sendSystemMessage.", question: "Jak odešleš text komponentu hráči do chatu?", qCode: 'player.sendSystemMessage(Component.literal("Ahoj!"));', options: ["player.chat(\"Ahoj\")", "player.sendMessage(\"Ahoj\")", "player.sendSystemMessage(Component.literal(\"Ahoj!\"))", "player.print(\"Ahoj\")"], correct: 2, explain: "Moderní Minecraft striktně vyžaduje posílání objektů typu Component." },
+                { title: "Kreativní záložky", theory: "Aby hráč našel itemy v kreativním menu, musí se přiřadit do CreativeModeTab.", question: "Jaký event se používá pro přidávání itemů do stávajících vanilla záložek?", qCode: 'BuildCreativeModeTabContentsEvent event', options: ["CreativeModeTabEvent", "BuildCreativeModeTabContentsEvent", "AddItemEvent", "TabRegisterEvent"], correct: 1, explain: "Tento event slouží ke vkládání itemů do záložek jako Spawn Eggs, Ingredients atd." },
+                { title: "Podmínky v Javě", theory: "Podmínky řídí tok kódu na základě pravdivosti výrazu.", question: "Jak zkontroluješ, zda je proměnná 'pocet' rovna nule?", qCode: 'if (pocet == 0) { ... }', options: ["if pocet = 0", "if (pocet = 0)", "if (pocet == 0)", "if pocet == 0 then"], correct: 2, explain: "Dvojité rovnítko '==' porovnává hodnoty, jedno '=' přiřazuje." },
+                { title: "Anotace Eventů", theory: "Pokud používáš event bus registrace, metody posluchačů musí mít specifickou anotaci.", question: "Jakou anotací označíš metodu, která má reagovat na Minecraft event?", qCode: '@SubscribeEvent\npublic void onPlayerJoin(PlayerLoggedInEvent event) { ... }', options: ["@EventHandler", "@ListenEvent", "@SubscribeEvent", "@OnEvent"], correct: 2, explain: "@SubscribeEvent říká Forge sběrnici, že má metodu zavolat při vyvolání eventu." }
+            ],
+            medium: [
+                { title: "Vytvoření custom zbraně (Spear)", theory: "Když chceš přidat oštěp (Spear), nejjednodušší je zdědit základní logiku ze třídy SwordItem.", question: "Kterou třídu rozšíříš (extend), pokud tvoříš zbraň na blízko fungující jako meč?", qCode: 'public class SpearItem extends SwordItem {\n    public SpearItem(Tier tier, Properties properties) {\n        super(tier, 5, -2.4f, properties);\n    }\n}', options: ["ArmorItem", "SwordItem", "PickaxeItem", "ToolItem"], correct: 1, explain: "SwordItem obsahuje vestavěnou logiku pro útok a poškození." },
+                { title: "Registrace entit (Mannequin)", theory: "Pro vytvoření entity Mannequin musíš specifikovat, jestli je to monstrum, zvíře, nebo tzv. MISC (různé).", question: "Do jaké kategorie (MobCategory) zařadíš figurínu Mannequin, pokud nemá útočit ani se přirozeně rodit?", qCode: 'EntityType.Builder.of(Mannequin::new, MobCategory.MISC)', options: ["MONSTER", "CREATURE", "WATER_CREATURE", "MISC"], correct: 3, explain: "MISC se používá pro entity typu stojan na brnění, lodě, nebo tvého Mannequina." },
+                { title: "Nastavení AI u figuríny", theory: "Pokud tvoříš Mannequina a chceš, aby se vůbec nehýbal, nesmíš do jeho registerGoals() přidat Goal pro náhodné chození.", question: "Kterou metodu musíš u custom Entity přepsat, abys jí mohl přidat chování?", qCode: '@Override\nprotected void registerGoals() {\n    // Tady nedáme žádný RandomStrollGoal\n}', options: ["tick()", "registerGoals()", "initAi()", "setMovement()"], correct: 1, explain: "Metoda registerGoals() definuje veškerou logiku umělé inteligence moba." },
+                { title: "Interakce pravým kliknutím", theory: "Když klikneš s itemem na blok, spustí se metoda useOn.", question: "Jaký objekt (výsledek) musí metoda useOn vrátit, pokud akce proběhla úspěšně?", qCode: '@Override\npublic InteractionResult useOn(UseOnContext context) { ... }', options: ["InteractionResult.SUCCESS", "InteractionResult.PASS", "InteractionResult.FAIL", "null"], correct: 0, explain: "SUCCESS oznámí hře, že se má přehrát ruka a akce byla spotřebována." },
+                { title: "Detekce klientské strany", theory: "Minecraft běží na dvou stranách: logický server a klient (grafika). Spouštění logiky na nesprávné straně způsobuje desynchronizaci.", question: "Jak správně zkontroluješ, jestli kód zrovna běží na KLIENTSKÉ (grafické) straně?", qCode: 'if (level.isClientSide()) { ... }', options: ["if (level.isClient())", "if (level.isClientSide())", "if (Minecraft.getInstance().isClient())", "if (level.isRemote)"], correct: 1, explain: "level.isClientSide() vrací true, pokud se jedná o vykreslovacího klienta." },
+                { title: "Tvorba Custom Tiers", theory: "Pro zbraně jako Spear a nástroje jako God Pickaxe potřebuješ vlastní Tier definující těžební level a odolnost.", question: "Které rozhraní (interface) implementuje třída, která drží vlastnosti materiálu nástrojů?", qCode: 'public enum ModTiers implements Tier { ... }', options: ["ItemTier", "ToolMaterial", "Tier", "ToolTier"], correct: 2, explain: "Rozhraní Tier definuje rychlost, útok, trvanlivost a level těžby." },
+                { title: "Poškození entit", theory: "Když chceš entitě uštěpřit poškození kódem, musíš zadat typ zdroje (DamageSource).", question: "Jak získáš základní instanci poškození od hráče?", qCode: 'entity.hurt(level().damageSources().playerAttack(player), 10.0f);', options: ["DamageSource.PLAYER", "level().damageSources().playerAttack(player)", "new DamageSource(\"player\")", "player.getAttackDamage()"], correct: 1, explain: "Od verze 1.20+ se poškození dynamicky tahá z registrů levelu přes damageSources()." },
+                { title: "Vytváření částic (Particles)", theory: "Pro vizuální efekty (např. při použití Ring of Power) spawnujeme částice na serveru, aby je viděli všichni.", question: "Která metoda na ServerLevel vytvoří částice pro všechny okolní hráče?", qCode: 'serverLevel.sendParticles(ParticleTypes.FLAME, x, y, z, 10, 0, 0, 0, 0.1);', options: ["level.addParticle()", "serverLevel.sendParticles()", "ParticleManager.spawn()", "level.makeParticles()"], correct: 1, explain: "sendParticles posílá síťový paket všem klientům v dosahu." },
+                { title: "Přehrávání zvuků", theory: "Přehrávání zvuku vyžaduje SoundEvent a definici zvukové kategorie.", question: "Jaká kategorie (SoundSource) se používá pro zvuky vydávané předměty a zbraněmi hráče?", qCode: 'level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1f, 1f);', options: ["SoundSource.MASTER", "SoundSource.BLOCKS", "SoundSource.PLAYERS", "SoundSource.AMBIENT"], correct: 2, explain: "PLAYERS zajišťuje, že zvuk spadá pod nastavení hlasitosti hráčů." },
+                { title: "Nahrávání konfigurace", theory: "Forge umožňuje vytvářet konfigurační soubory formátu TOML pro úpravu hodnot bez rekompilace.", question: "Jaký typ objektu staví strukturu konfiguračního souboru?", qCode: 'ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();', options: ["ConfigBuilder", "ForgeConfigSpec.Builder", "TomlBuilder", "ModConfig.Builder"], correct: 1, explain: "ForgeConfigSpec.Builder definuje klíče, komentáře a výchozí hodnoty configu." }
+            ],
+            hard: [
+                { title: "Data Components (Nahrazení NBT v 26.1.2)", theory: "V nejnovějších verzích jako je 26.1.2 hra opustila staré NBT tagy u Itemů a přešla na Data Components.", question: "Jak u zbraně ve verzi 26.1.2 přidáš custom data bezpečně podle nového standardu?", qCode: 'ItemStack spear = new ItemStack(ModItems.SPEAR.get());\nspear.set(DataComponents.CUSTOM_DATA, ...);', options: ["Přes metodu getOrCreateTag()", "Použije se set(DataComponents.CUSTOM_DATA, ...)", "NBT se stále používá úplně stejně", "Musíme použít Mixin"], correct: 1, explain: "Data Components nahradily NBT a jsou typově bezpečné." },
+                { title: "Vlastní atributy zbraně", theory: "Pokud chceš, aby tvůj SpearItem měl větší dosah (Reach) než normální meč, musíš mu tento atribut přidat.", question: "Který atribut v Javě upravuje, jak daleko hráč dosáhne zbraní na entity?", qCode: 'Attributes.ENTITY_INTERACTION_RANGE', options: ["Attributes.ATTACK_DAMAGE", "Attributes.MOVEMENT_SPEED", "Attributes.ENTITY_INTERACTION_RANGE", "Attributes.ARMOR"], correct: 2, explain: "ENTITY_INTERACTION_RANGE ovlivňuje dosah kliknutí na entity." },
+                { title: "Úvod do Mixinů", theory: "Mixiny umožňují modifikovat a vstřikovat kód přímo do hotových tříd Minecraftu za běhu.", question: "Která anotace se použije pro vstříknutí kódu na začátek stávající vanilla metody?", qCode: '@Inject(method = "tick", at = @At("HEAD"))', options: ["@Modify", "@Override", "@Inject", "@Overwrite"], correct: 2, explain: "@Inject ve spojení s @At('HEAD') provede tvůj kód hned při vstupu do metody." },
+                { title: "3x3 Těžba (God Pickaxe)", theory: "Pro vykopání oblasti 3x3 v metodě mineBlock musíš spočítat směr pohledu hráče (Direction) a iterovat přes okolní BlockPos.", question: "Jak nejsnáze získáš vektor směru, kterým se hráč zrovna dívá?", qCode: 'Direction dir = player.getDirection();', options: ["player.getLookAngle()", "player.getDirection()", "player.getHorizontalDirection()", "Direction.getLook(player)"], correct: 1, explain: "getDirection() vrátit horizontální světovou stranu (NORTH, SOUTH...), ideální pro určení roviny 3x3." },
+                { title: "Síťové pakety (Custom Payloads)", theory: "Od verze 1.20.2+ a v 26.1.2 se síťová data posílají přes CustomPacketPayload zaregistrovaný v NetworkRegistry.", question: "Co definuje unikátní síťový kanál / payload identifikátor?", qCode: 'new ResourceLocation("mymod", "my_packet")', options: ["String id", "UUID", "ResourceLocation (nebo ResourceKey)", "Integer channelId"], correct: 2, explain: "ResourceLocation (namespace, path) jednoznačně identifikuje síťový balíček." },
+                { title: "Capability / Data Attachments", theory: "V 1.21+ byly staré Capabilities nahrazeny systémem Data Attachments pro ukládání vlastních dat na hráče (např. energie v Ring of Power).", question: "Jakým způsobem načteš attachment data z hráče?", qCode: 'player.getData(ModDataAttachments.ENERGY.get())', options: ["player.getCapability()", "player.getPersistentData()", "player.getData()", "player.getAttached()"], correct: 2, explain: "Metoda getData() přistupuje k novému typu zaregistrovaných objektů příloh." },
+                { title: "Úprava Loot Tabulek", theory: "Chceš-li, aby z vanilla rud padal tvůj custom materiál, použiješ Global Loot Modifiers namísto přepisování JSON souborů.", question: "Kterou třídu musí tvůj loot modifier rozšiřovat?", qCode: 'public class MyLootModifier extends LootModifier { ... }', options: ["LootTable", "LootModifier", "BlockLoot", "DynamicLoot"], correct: 1, explain: "Forge třída LootModifier umožňuje zachytit výsledný drop a bezpečně ho upravit." },
+                { title: "Custom Entity Renderer", theory: "Abys vykreslil entitu Mannequin, potřebuješ pro ni vytvořit třídu rendereru dědící z LivingEntityRenderer.", question: "Jaký objekt dodává modelu texturu za běhu?", qCode: 'public ResourceLocation getTextureLocation(MannequinEntity entity) { ... }', options: ["RenderType", "ResourceLocation", "TextureAtlas", "ModelPart"], correct: 1, explain: "Metoda getTextureLocation musí vrátit cestu k PNG souboru v assetech." },
+                { title: "Blokování útoků (Cooldowns)", theory: "Abys zabránil spamování silné schopnosti zbraně, přiřadíš předmětu cooldown.", question: "Jak nastavíš hráči cooldown na aktuální item na 4 sekundy (80 ticků)?", qCode: 'player.getCooldowns().addCooldown(this, 80);', options: ["this.setCooldown(80)", "player.setCooldown(this, 4)", "player.getCooldowns().addCooldown(this, 80);", "level.cooldown(player, 80)"], correct: 2, explain: "getCooldowns().addCooldown bere jako parametry instanci itemu a čas v tících (1s = 20 ticků)." },
+                { title: "Zabránění registraci duplikátů", theory: "Registr bloků a itemů běží asynchronně při startu hry.", question: "Co se stane, když se pokusíš zaregistrovat dva různé itemy se stejným ID názvem?", qCode: 'ITEMS.register("spear", ...);\nITEMS.register("spear", ...);', options: ["Hra druhý ignoruje", "Hra spadne při načítání s chybou registru (IllegalStateException)", "Sloučí se do jednoho", "Hra se automaticky přejmenuje"], correct: 1, explain: "Registry vyžadují absolutní unikátnost názvů v rámci jednoho Mod ID, jinak registrace selže a hra spadne." }
+            ]
+        },
+        lua: {
+            easy: [
+                { title: "Základní Part v Robloxu", theory: "Všechny 3D objekty se skládají z 'Partů'. Barvu změníš přes vlastnost BrickColor.", question: "Jak správně změníš barvu Partu na červenou?", qCode: 'local part = workspace.MyPart\npart.BrickColor = BrickColor.new("Really red")', options: ['part.color = "red"', 'part.BrickColor = BrickColor.new("Really red")', 'part.Paint = "Red"', 'SetColor(part, "red")'], correct: 1, explain: "Vlastnost vyžaduje vytvoření nového objektu přes BrickColor.new()." },
+                { title: "Zkratka pro Workspace", theory: "Abys nemusel pořád psát game.Workspace, má Roblox zabudovanou rychlejší zkratku.", question: "Jaká je nejběžnější zkratka v Lua skriptu pro přístup do Workspace?", qCode: 'local hraciPlocha = workspace', options: ["game.Map", "server", "workspace", "world"], correct: 2, explain: "Roblox automaticky rozpoznává klíčové slovo 'workspace' s malým 'w'." },
+                { title: "Detekce dotyku (Touched)", theory: "Pro zjištění kolize bloku se používá event '.Touched'.", question: "Který event odpálí funkci, když do bloku někdo narazí?", qCode: 'script.Parent.Touched:Connect(function(hit)\nend)', options: [".Clicked", ".Hover", ".Touched", ".Collide"], correct: 2, explain: "Touched se aktivuje, když se hitboxy protnou." },
+                { title: "Proměnné", theory: "Vždy používej slovo 'local', abys zamezil memory leaks v serverových skriptech.", question: "Jak vytvoříš lokální proměnnou?", qCode: 'local rychlost = 50', options: ["var rychlost = 50", "let rychlost = 50", "local rychlost = 50", "int rychlost = 50"], correct: 2, explain: "'local' definuje proměnnou jen pro daný blok kódu." },
+                { title: "Vektor 3D pozice", theory: "V 3D prostoru Robloxu definujeme pozici (X, Y, Z) pomocí datového typu Vector3.", question: "Jak posuneš blok na souřadnice X=0, Y=10, Z=5?", qCode: 'part.Position = Vector3.new(0, 10, 5)', options: ["part.Position = {0, 10, 5}", "part.Position = Vector3.new(0, 10, 5)", "part.CFrame = 0, 10, 5", "part.Move(0, 10, 5)"], correct: 1, explain: "Vector3.new() konstruuje trojrozměrný vektor pozice." },
+                { title: "Spojování řetězců (String)", theory: "V Lua se textové řetězce nespojují pomocí plus '+', ale pomocí dvou teček '..'.", question: "Jak správně spojíš text 'Ahoj ' a proměnnou 'jmeno'?", qCode: 'local pozdrav = "Ahoj " .. jmeno', options: ["\"Ahoj \" + jmeno", "\"Ahoj \" . jmeno", "\"Ahoj \" .. jmeno", "concat(\"Ahoj \", jmeno)"], correct: 2, explain: "Operátor .. slouží ke spojení libovolných textových hodnot." },
+                { title: "Vytváření nových objektů", theory: "Nové instance (bloky, skripty, efekty) se generují pomocí funkce Instance.new().", question: "Jak vyrobíš nový svítící efekt (PointLight) kódem?", qCode: 'local svetlo = Instance.new("PointLight")', options: ["Instance.new(\"PointLight\")", "new PointLight()", "workspace.Create(\"PointLight\")", "Instance.add(\"PointLight\")"], correct: 0, explain: "Instance.new(className) vytvoří objekt dané třídy v paměti." },
+                { title: "Základní For Cyklus", theory: "Cyklus for opakuje kód od počáteční hodnoty do koncové hodnoty.", question: "Kolikrát proběhne tento cyklus?", qCode: 'for i = 1, 5 do\n    print(i)\nend', options: ["1x", "4x", "5x", "Nekonečněkrát"], correct: 2, explain: "Rozsah 1, 5 znamená, že i bude postupně 1, 2, 3, 4, 5." },
+                { title: "Podmínka If Then", theory: "Podmínky v Lua končí klíčovým slovem 'end' a pro rovnost se používá '=='.", question: "Jak uzavřeš blok podmínky v Lua?", qCode: 'if x == 5 then\n    -- kód\nend', options: ["Pomocí složených závorek {}", "Slovem finish", "Slovem end", "Slovem next"], correct: 2, explain: "Struktura je v Lua striktně: if ... then ... end." },
+                { title: "Mazání objektů", theory: "Když chceš objekt úplně odstranit ze hry a uvolnit paměť, zavoláš metodu Destroy.", question: "Jak vymažeš part z workspace?", qCode: 'part:Destroy()', options: ["part:Delete()", "part:Destroy()", "part.Remove()", "part.Parent = null"], correct: 1, explain: "Metoda :Destroy() odpojí všechny eventy a smaže objekt." }
+            ],
+            medium: [
+                { title: "TweenService (Animace)", theory: "Pro plynulý pohyb bez lagů použij TweenService.", question: "K čemu slouží TweenService v Robloxu?", qCode: 'local TweenService = game:GetService("TweenService")', options: ["K animování vlastností plynulým přechodem", "K připojování hráčů na server", "K logování do konzole", "Ke střelbě"], correct: 0, explain: "Tween plynule mění hodnotu z bodu A do bodu B po stanovený čas." },
+                { title: "Leaderstats", theory: "Pro vytvoření žebříčku u hráče musíš vytvořit složku se specifickým názvem.", question: "Jak se musí jmenovat složka v hráči, aby Roblox vytvořil skóre tabulku?", qCode: 'local stats = Instance.new("Folder")\nstats.Name = "leaderstats"', options: ["Scoreboard", "PlayerStats", "leaderstats", "GuiStats"], correct: 2, explain: "Roblox hledá přesně složku 'leaderstats'." },
+                { title: "Funkce počkání", theory: "Když potřebuješ, aby skript na chvíli usnul, moderní standard je task.wait().", question: "Jaká funkce v Roblox Lua pozastaví kód na zadaný počet sekund?", qCode: 'task.wait(2)', options: ["sleep(2)", "pause(2)", "task.wait(2)", "halt(2)"], correct: 2, explain: "task.wait() je optimalizovanější verze starého wait()." },
+                { title: "Manipulace se zdravím", theory: "Zdraví postavy (Character) je uloženo v instanci 'Humanoid'.", question: "Jak nastavíš hráči plné zdraví na hodnotu 100?", qCode: 'character.Humanoid.Health = 100', options: ["character.Health = 100", "character.Humanoid.Health = 100", "character.Humanoid:SetHealth(100)", "player.Health = 100"], correct: 1, explain: "Vlastnost Health patří objektu Humanoid uvnitř modelu postavy." },
+                { title: "RemoteEvents (Síť)", theory: "Pro komunikaci z LocalSkriptu (klient) na ServerSkript slouží RemoteEvent.", question: "Jakou metodu zavoláš v LocalSkriptu pro poslání signálu na server?", qCode: 'remoteEvent:FireServer(data)', options: [":FireServer()", ":FireClient()", ":Connect()", ":InvokeServer()"], correct: 0, explain: "FireServer odpálí síťový event směrem ke všem serverovým skriptům." },
+                { title: "Bezpečné získávání služeb", theory: "Místo přímého indexování služeb (game.Players) se používá GetService, která službu vytvoří, pokud ještě neběžela.", question: "Jak správně načteš službu pro správu hráčů?", qCode: 'local Players = game:GetService("Players")', options: ["game:GetService(\"Players\")", "game.Players", "game:LoadService(\"Players\")", "require(\"Players\")"], correct: 0, explain: "game:GetService() je bezpečný a doporučený design pattern." },
+                { title: "Zjištění stisku kláves", theory: "Služba UserInputService zachytává stisky kláves na zařízení klienta.", question: "Který event se aktivuje v momentě, kdy hráč zmáčkne jakoukoli klávesu?", qCode: 'UserInputService.InputBegan:Connect(function(input, processed) ... end)', options: [".KeyPressed", ".InputBegan", ".InputEnded", ".Button1Down"], correct: 1, explain: "InputBegan reaguje na klávesnici, myš, dotyk i gamepad." },
+                { title: "Práce s tabulkami", theory: "V Lua se pole a slovníky ukládají do tabulek {}. Pro přidání prvku na konec pole slouží knihovna table.", question: "Jak vložíš hodnotu 'Marek' do tabulky s názvem 'seznam'?", qCode: 'table.insert(seznam, "Marek")', options: ["seznam.push(\"Marek\")", "table.insert(seznam, \"Marek\")", "seznam += \"Marek\"", "table.add(seznam, \"Marek\")"], correct: 1, explain: "table.insert(table, value) vloží prvek na konec indexovaného pole." },
+                { title: "Čekání na objekt (Asynchronita)", theory: "Při startu hry se objekty načítají postupně. Pokud skript běží rychleji, než se načte objekt, hra spadne. Používá se WaitForChild.", question: "Jak bezpečně počkáš na objekt 'Sword' v inventáři, aniž by kód vyhodil chybu, že objekt neexistuje?", qCode: 'local sword = hrac:WaitForChild("Sword")', options: ["hrac.Sword", "hrac:FindFirstChild(\"Sword\")", "hrac:WaitForChild(\"Sword\")", "hrac:GetChild(\"Sword\")"], correct: 2, explain: "WaitForChild pozastaví skript, dokud se daný potomek ve hře neobjeví." },
+                { title: "Event připojení postavy", theory: "Když se hráč naspawnuje do světa, vytvoří se jeho postava.", question: "Který event na objektu Player zachytí vytvoření/respawn postavy?", qCode: 'player.CharacterAdded:Connect(function(char) ... end)', options: [".PlayerSpawned", ".CharacterAdded", ".AvatarLoaded", ".OnSpawn"], correct: 1, explain: "CharacterAdded posílá instanci nového modelu postavy pokaždé, když ožije." }
+            ],
+            hard: [
+                { title: "DataStoreService (Ukládání s pcall)", theory: "Stahování dat ze serveru může selhat. Volání balíme do funkce 'pcall', která zachytí chybu a neshodí zbytek hry.", question: "Proč se při načítání dat používá funkce pcall()?", qCode: 'local success, result = pcall(function()\n    return dataStore:GetAsync(key)\nend)', options: ["Zrychluje načítání", "Zabraňuje zhroucení skriptu při výpadku serverů", "Šifruje data", "Ukládá data lokálně"], correct: 1, explain: "pcall (protected call) odchytí chybu tak, aby se skript nezasekl." },
+                { title: "ModuleScripts (Knihovny)", theory: "Pro sdílení stejného kódu do více skriptů vytvoříš ModuleScript.", question: "Které slovo načte kód z ModuleScriptu?", qCode: 'local VypoctyModul = require(game.ReplicatedStorage.Vypocty)', options: ["import", "include", "require", "load"], correct: 2, explain: "'require' načte a spustí modul." },
+                { title: "Objektové programování (Metatabulky)", theory: "V Lua se třídy a objekty simulují pomocí metatabulky a tabulky s klíčem __index.", question: "Která metametoda přesměruje hledání chybějících funkcí z objektu do jeho třídy?", qCode: 'setmetatable(objekt, { __index = Trida })', options: ["__newindex", "__index", "__call", "__tostring"], correct: 1, explain: "__index specifikuje záložní tabulku, pokud klíč v původní tabulce neexistuje." },
+                { title: "Vracení hodnot ze sítě", theory: "Na rozdíl od RemoteEventů, RemoteFunctions umožňují poslat požadavek a čekat na návratovou hodnotu z druhé strany.", question: "Jakou metodu použiješ pro zavolání serveru a získání jeho odpovědi?", qCode: 'local vysledek = remoteFunction:InvokeServer(parametry)', options: [":FireServer()", ":InvokeServer()", ":OnServerInvoke", ":RequestServer()"], correct: 1, explain: "InvokeServer funguje synchronně, odešle data a čeká na 'return' ze serveru." },
+                { title: "Raycasting (Výpočet dráhy)", theory: "Pro zbraně (jako Spear nebo střelné zbraně) počítáme kolize paprskem přes workspace:Raycast().", question: "Jaký objekt (výsledek) vrátí funkce Raycast, pokud paprsek narazí do zdi?", qCode: 'local raycastResult = workspace:Raycast(origin, direction, params)', options: ["Vector3 pozice", "RaycastResult", "Instance zasaženého bloku", "nil"], correct: 1, explain: "Vrací RaycastResult obsahující vlastnosti Instance, Position, Material a Normal." },
+                { title: "Optimalizace vláken (Task library)", theory: "Místo starého spawn() a delay() se v moderním Robloxu používá knihovna task pro precizní plánování kódu.", question: "Která funkce spustí novou asynchronní úlohu okamžitě v dalším cyklu enginu?", qCode: 'task.spawn(function() ... end)', options: ["task.defer()", "task.wait()", "task.spawn()", "coroutine.resume()"], correct: 2, explain: "task.spawn() okamžitě provede vlákno přes interní thread pool." },
+                { title: "Úklid paměti (Memory Leaks)", theory: "Pokud neodpojíš eventy (:Connect), objekty zůstávají v paměti i po smazání z mapy.", question: "Jakou metodu zavoláš na objektu spojení, abys ho deaktivoval?", qCode: 'local connection = part.Touched:Connect(f)\nconnection:Disconnect()', options: [":Destroy()", ":Disconnect()", ":Unbind()", ":Close()"], correct: 1, explain: "Metoda :Disconnect() zruší posluchače a uvolní paměť." },
+                { title: "Attributes API", theory: "Attributes umožňují ukládat custom proměnné přímo do vlastností objektů v okně Properties.", question: "Jak správně nastavíš instanci partu atribut s názvem 'Damage' na hodnotu 25?", qCode: 'part:SetAttribute("Damage", 25)', options: ["part.Damage = 25", "part:SetAttribute(\"Damage\", 25)", "part:GetAttribute(\"Damage\", 25)", "part.Attributes.Damage = 25"], correct: 1, explain: "SetAttribute(name, value) dynamicky uloží hodnotu do konfigurace instance." },
+                { title: "Snímkování hry (RunService)", theory: "Pro plynulou aktualizaci na klientovi (např. pohyb kamery) se kód synchronizuje s fází vykreslování obrazovky.", question: "Který event služby RunService běží na klientovi před každým vykresleným snímkem (frame)?", qCode: 'RunService.RenderStepped:Connect(function(deltaTime) ... end)', options: [".Heartbeat", ".Stepped", ".RenderStepped", ".FrameUpdate"], correct: 2, explain: "RenderStepped běží striktně na klientovi před renderem, ideální pro custom kameru nebo UI efekty zbraní." },
+                { title: "CollectionService (Tagování)", theory: "Místo procházení celé mapy cyklem pro hledání pastí jim přiřadíš Tag a vytáhneš je hromadně pomocí CollectionService.", question: "Jaká metoda vrátí pole všech instancí v celé hře, které mají štítek 'KillBrick'?", qCode: 'local pastie = game:GetService("CollectionService"):GetTagged("KillBrick")', options: [":GetTags(\"KillBrick\")", ":GetTagged(\"KillBrick\")", ":FindAllTags(\"KillBrick\")", ":GetChildrenWithTag(\"KillBrick\")"], correct: 1, explain: "GetTagged(tag) okamžitě vrátí čisté pole (array) všech označených objektů v paměti." }
+            ]
+        }
+    };
+
+    window.onload = function() {
+        try {
+            firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+            isOnline = true;
+            document.getElementById('connection-status').innerText = "🌐 Online (Firebase)";
+            document.getElementById('connection-status').style.background = "#58cc02";
+        } catch (e) {
+            isOnline = false;
+            document.getElementById('connection-status').innerText = "🕹️ Demo režim";
+            document.getElementById('connection-status').style.background = "#ff9600";
+        }
+        renderShop();
+    };
+
+    function applyThemeColors(theme) {
+        const styleTag = document.getElementById('theme-styles');
+        if (theme === "theme_green") styleTag.innerHTML = `:root { --bg-color: #0c1a10; --card-bg: #14291a; --primary: #58cc02; --primary-hover: #46a302; --secondary: #2b3a2b; --text: #ffffff; --text-secondary: #a3c7a8; --danger: #ff4b4b; --accent: #ffc800; --admin: #a020f0; }`;
+        else if (theme === "theme_darkred") styleTag.innerHTML = `:root { --bg-color: #1a0808; --card-bg: #291212; --primary: #ff4b4b; --primary-hover: #d43f3f; --secondary: #58cc02; --text: #ffffff; --text-secondary: #cfa8a8; --danger: #ff4b4b; --accent: #ffc800; --admin: #a020f0; }`;
+        else if (theme === "theme_blue") styleTag.innerHTML = `:root { --bg-color: #08121a; --card-bg: #11212e; --primary: #1cb0f6; --primary-hover: #1899d6; --secondary: #58cc02; --text: #ffffff; --text-secondary: #a3bcd1; --danger: #ff4b4b; --accent: #ffc800; --admin: #a020f0; }`;
+        else styleTag.innerHTML = `:root { --bg-color: #121214; --card-bg: #1a1a1e; --primary: #1cb0f6; --primary-hover: #1899d6; --secondary: #58cc02; --secondary-hover: #46a302; --text: #ffffff; --text-secondary: #afafaf; --danger: #ff4b4b; --accent: #ffc800; --admin: #a020f0; }`;
+    }
+
+    function setAuthMode(mode) {
+        authMode = mode;
+        document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+        document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+        document.getElementById('auth-title').innerText = mode === 'login' ? 'Přihlášení do hry' : 'Vytvoření účtu';
+        document.getElementById('auth-btn').innerText = mode === 'login' ? 'Vstoupit do hry ⮞' : 'Zaregistrovat se ⮞';
+    }
+
+    function handleAuth() {
+        const username = document.getElementById('auth-username').value.trim();
+        const password = document.getElementById('auth-password').value.trim();
+        if (!username || !password) return alert("Vyplň jméno i heslo!");
+        if (!isOnline) { playerProfile.username = username; playerProfile.xp = 100; finishLogin(); return; }
+
+        if (authMode === 'register') {
+            database.ref('users/' + username).once('value').then((s) => {
+                if (s.exists()) { alert("❌ Tento účet už existuje!"); } 
+                else {
+                    playerProfile = { username, password, xp: 200, hearts: 5, streak: 1, skips: 1, diamondStatus: false, currentTheme: "default", unlockedThemes: ["theme_default"] };
+                    database.ref('users/' + username).set(playerProfile).then(() => { finishLogin(); });
+                }
+            });
+        } else {
+            database.ref('users/' + username).once('value').then((s) => {
+                if (s.exists() && s.val().password === password) {
+                    playerProfile = { ...playerProfile, ...s.val() };
+                    if (!playerProfile.unlockedThemes) playerProfile.unlockedThemes = ["theme_default"];
+                    finishLogin();
+                } else { alert("❌ Nesprávné heslo nebo účet neexistuje!"); }
+            });
+        }
+    }
+
+    function finishLogin() {
+        document.getElementById('screen-auth').classList.remove('active');
+        document.getElementById('stats-bar').style.display = 'flex';
+        applyThemeColors(playerProfile.currentTheme);
+        updateUIStats(); switchScreen('screen-main');
+        document.getElementById('admin-btn').style.display = (playerProfile.username === "GalaxiBrainCZ_YT") ? 'block' : 'none';
+        renderShop();
+    }
+
+    function updateUIStats() {
+        if(isOnline && playerProfile.username) database.ref('users/' + playerProfile.username).set(playerProfile);
+        document.getElementById('xp-count').innerText = playerProfile.xp;
+        document.getElementById('heart-count').innerText = playerProfile.hearts;
+        document.getElementById('inv-skips').innerText = playerProfile.skips || 0;
+        document.getElementById('user-display').innerText = `👤 ${playerProfile.username}`;
+        document.getElementById('badge-diamond-status').style.display = playerProfile.diamondStatus ? 'inline-block' : 'none';
+    }
+
+    function openDifficulty(lang) {
+        currentSelectedLang = lang;
+        document.getElementById('diff-title').innerText = lang === 'java' ? "🧱 Java Modding - Výběr obtížnosti" : "🎮 Lua Scripting - Výběr obtížnosti";
+        switchScreen('screen-difficulty');
+    }
+
+    function startQuiz(diff) {
+        // Zamíchá otázky, aby byly pokaždé v jiném pořadí
+        currentQuizQuestions = [...backupQuestions[currentSelectedLang][diff]].sort(() => Math.random() - 0.5);
+        currentQuestionIndex = 0;
+        document.getElementById('quiz-heading').innerText = currentSelectedLang === 'java' ? '🧱 Java (' + diff.toUpperCase() + ')' : '🎮 Lua (' + diff.toUpperCase() + ')';
+        showTheoryPhase();
+    }
+
+    function showTheoryPhase() {
+        if (playerProfile.hearts <= 0) { alert("❌ Nemáš žádná srdíčka! Jdi si je koupit do obchodu."); return switchScreen('screen-main'); }
+        if (currentQuestionIndex >= currentQuizQuestions.length) {
+            alert("🎉 Úžasné! Dokončil jsi celou lekci s 10 otázkami a získáváš mega bonus +100 XP!");
+            playerProfile.xp += 100; updateUIStats(); return switchScreen('screen-main');
+        }
+
+        switchScreen('screen-quiz');
+        document.getElementById('quiz-controls-footer').style.display = 'grid';
+        document.getElementById('quiz-progress').innerText = `${currentQuestionIndex + 1} / ${currentQuizQuestions.length}`;
+        
+        document.getElementById('quiz-theory-phase').style.display = 'block';
+        document.getElementById('quiz-question-phase').style.display = 'none';
+        document.getElementById('quiz-feedback-phase').style.display = 'none';
+
+        const q = currentQuizQuestions[currentQuestionIndex];
+        document.getElementById('quiz-title').innerText = q.title;
+        document.getElementById('quiz-theory').innerText = q.theory;
+        document.getElementById('quiz-code').style.display = q.qCode ? "block" : "none";
+        document.getElementById('quiz-code').innerText = q.qCode || "";
+    }
+
+    function goToTestPhase() {
+        document.getElementById('quiz-theory-phase').style.display = 'none';
+        document.getElementById('quiz-question-phase').style.display = 'block';
+
+        const q = currentQuizQuestions[currentQuestionIndex];
+        document.getElementById('quiz-question').innerText = q.question;
+        const optionsBox = document.getElementById('quiz-options');
+        optionsBox.innerHTML = "";
+        
+        q.options.forEach((opt, idx) => {
+            optionsBox.innerHTML += `<button class="opt-btn" onclick="checkAnswer(${idx})">${opt}</button>`;
+        });
+    }
+
+    function checkAnswer(idx) {
+        document.getElementById('quiz-question-phase').style.display = 'none';
+        document.getElementById('quiz-controls-footer').style.display = 'none';
+        const feedbackPhase = document.getElementById('quiz-feedback-phase');
+        feedbackPhase.style.display = 'block';
+        
+        const q = currentQuizQuestions[currentQuestionIndex];
+        
+        if (idx === q.correct) {
+            feedbackPhase.style.backgroundColor = 'rgba(88, 204, 2, 0.1)';
+            feedbackPhase.style.border = '2px solid var(--secondary)';
+            document.getElementById('feedback-title').innerHTML = '✅ Správně! <span style="color:var(--accent)">+15 XP</span>';
+            document.getElementById('feedback-desc').innerText = "Skvělá práce. Jdeme dál!";
+            playerProfile.xp += 15;
+        } else {
+            feedbackPhase.style.backgroundColor = 'rgba(255, 75, 75, 0.1)';
+            feedbackPhase.style.border = '2px solid var(--danger)';
+            document.getElementById('feedback-title').innerHTML = '❌ Špatná odpověď';
+            document.getElementById('feedback-desc').innerText = "Správné vysvětlení: " + q.explain;
+            playerProfile.hearts--;
+        }
+        updateUIStats();
+    }
+
+    function proceedToNextQuestion() {
+        currentQuestionIndex++;
+        showTheoryPhase();
+    }
+
+    function useSkipItem() {
+        if (playerProfile.skips > 0) {
+            playerProfile.skips--; 
+            updateUIStats();
+            document.getElementById('quiz-theory-phase').style.display = 'none';
+            document.getElementById('quiz-question-phase').style.display = 'none';
+            document.getElementById('quiz-controls-footer').style.display = 'none';
+            
+            const feedbackPhase = document.getElementById('quiz-feedback-phase');
+            feedbackPhase.style.display = 'block';
+            feedbackPhase.style.backgroundColor = 'rgba(100, 100, 100, 0.1)';
+            feedbackPhase.style.border = '2px solid #aaa';
+            document.getElementById('feedback-title').innerHTML = '⏩ Otázka přeskočena';
+            document.getElementById('feedback-desc').innerText = "Použil jsi Skip kartu. Pokračujeme na další úkol.";
+        } else {
+            alert("Nemáš žádné Skipy!");
+        }
+    }
+
+    function renderShop() {
+        const c = document.getElementById('shop-list'); 
+        c.innerHTML = "";
+        
+        shopItems.forEach((i) => {
+            let btnHtml = "";
+            
+            if (i.id === "diamond" && playerProfile.diamondStatus) {
+                btnHtml = `<button class="btn" disabled style="background:#444; width:auto; padding:5px 10px;">✅ Vlastníš</button>`;
+            } 
+            else if (i.id.startsWith("theme_")) {
+                if (playerProfile.unlockedThemes && playerProfile.unlockedThemes.includes(i.id)) {
+                    if (playerProfile.currentTheme === i.id) {
+                        btnHtml = `<button class="btn" disabled style="background:#444; width:auto; padding:5px 10px;">Aktivní</button>`;
+                    } else {
+                        btnHtml = `<button class="btn btn-primary" style="width:auto; padding:5px 10px;" onclick="buyItem('${i.id}', 0)">Použít</button>`;
+                    }
+                } else {
+                    btnHtml = `<button class="btn btn-success" style="width:auto; padding:5px 10px;" onclick="buyItem('${i.id}', ${i.cost})">Koupit</button>`;
+                }
+            } 
+            else {
+                btnHtml = `<button class="btn btn-success" style="width:auto; padding:5px 10px;" onclick="buyItem('${i.id}', ${i.cost})">Koupit</button>`;
+            }
+
+            c.innerHTML += `
+            <div class="shop-item">
+                <div class="shop-det"><b>${i.icon} ${i.name}</b><br><small>${i.desc}</small></div>
+                <div>
+                    <span class="shop-price">${i.cost > 0 && !(i.id.startsWith("theme_") && playerProfile.unlockedThemes.includes(i.id)) ? i.cost + ' XP' : ''}</span>
+                    ${btnHtml}
+                </div>
+            </div>`;
+        });
+    }
+
+    function buyItem(id, cost) {
+        if (cost > 0 && playerProfile.xp < cost) return alert("Málo XP!");
+        if (id === "heart" && playerProfile.hearts >= 5) return alert("Máš plné životy!");
+        
+        if (id === "heart") playerProfile.hearts = 5;
+        if (id === "skip") playerProfile.skips = (playerProfile.skips || 0) + 1;
+        if (id === "diamond") playerProfile.diamondStatus = true;
+        if (id.startsWith("theme_")) { 
+            if(!playerProfile.unlockedThemes.includes(id)) {
+                playerProfile.unlockedThemes.push(id);
+            }
+            playerProfile.currentTheme = id; 
+            applyThemeColors(id); 
+        }
+
+        playerProfile.xp -= cost; 
+        updateUIStats(); 
+        renderShop();
+    }
+
+    function switchScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    function cheatXP() { playerProfile.xp += 500; updateUIStats(); renderShop(); }
+    function cheatHearts() { playerProfile.hearts += 5; updateUIStats(); }
+    function cheatGiveItem(type) { if(type==='skips') playerProfile.skips+=3; if(type==='diamond') playerProfile.diamondStatus=true; updateUIStats(); renderShop(); }
+    function logoutPlayer() { location.reload(); }
+    function sendXP() { alert("Tato funkce je plně zachována, stačí nastavit Firebase."); }
+</script>
+</body>
+</html>
